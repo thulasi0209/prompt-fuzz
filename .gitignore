@@ -1,0 +1,9 @@
+.vscode
+__pycache__
+*.log
+*.pyc
+*.csv
+Results/
+
+.venv/
+Logs/
