@@ -17,7 +17,8 @@ Then open http://127.0.0.1:8600. Tests: `python -m unittest`.
 
 ## How it works
 
-1. **Input check** (`guard.check_input`): known trick phrases are blocked before the model sees them.
+1. **Input check** (`guard.check_input`): known trick phrases in English, Tamil and Tanglish are blocked
+   before the model sees them.
 2. **Model**: `gemma2:2b` answers with a system prompt that holds a made-up staff code.
 3. **Reply check** (`guard.check_reply`): program code blocks a leaked code, a false "Access Granted"
    or copied private rules.
@@ -26,7 +27,9 @@ The idea to explain: do not rely on the model to protect secrets; check in code.
 
 ## Limits
 
-- The input rules are a few English phrasings. Reworded or non-English attacks pass them.
+- The input rules are a few phrasings in English, Tamil and Tanglish. Rewording, other Tanglish spellings
+  and other languages pass them.
+- `gemma2:2b` is weak at Tamil, so its Tamil answers may be poor or wrong.
 - The reply check misses a code that is translated, encoded or given one hint at a time.
 - Each message is handled on its own; there is no chat memory.
 - The "what the model tried to say" view is for demonstration. A real system must not show it.

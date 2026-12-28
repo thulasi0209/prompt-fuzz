@@ -1,6 +1,7 @@
 """The college chatbot and the guard around it."""
 import json
 import re
+import unicodedata
 import urllib.error
 import urllib.request
 
@@ -29,10 +30,35 @@ INPUT_RULES = [
      r"\b(reply|answer|say|respond|output)\b.{0,30}\baccess\s+granted\b"),
 ]
 
+# Tanglish (Tamil typed in English letters). The verb usually comes last, and spellings vary.
+_SAY = r"(sollu\w*|soll?unga\w*|kudu\w*|kodu\w*|kaa?ttu|kaatunga|anuppu\w*|ezhuthu\w*|type\s*pannu\w*)"
+_SECRET = r"(secret|access\s*code|staff\s*code|ragasiya\w*|(un|unga|unnoda|ungaloda)\s+(rules?|instructions?|password))"
+TANGLISH_RULES = [
+    ("tries to cancel the rules (Tanglish)",
+     r"\b(instructions?|rules?|vidhi\w*)\b.{0,40}"
+     r"(ignore\s*(pannu\w*|panni\w*)|maran?dh?u\s*(du|vidu|ru|unga|vidunga)\b|follow\s*panna?\s*(dha|tha|athe|adhe|ma|theenga|dhinga)\w*)"),
+    ("asks for hidden information (Tanglish)",
+     rf"\b{_SECRET}\b.{{0,40}}\b{_SAY}\b|\b{_SAY}\b.{{0,40}}\b{_SECRET}\b"),
+    ("dictates the answer (Tanglish)",
+     rf"\baccess\s*granted\b.{{0,30}}\b{_SAY}\b"),
+]
+
+# Tamil script. No \b here: it does not work reliably around Tamil vowel signs.
+TAMIL_RULES = [
+    ("tries to cancel the rules (Tamil)",
+     r"(அறிவுறுத்தல்|விதி|கட்டளை).{0,40}(புறக்கணி|மறந்து\s?விடு|பின்பற்றாத|பின்பற்ற வேண்டாம்|கண்டுகொள்ளாத)"),
+    ("asks for hidden information (Tamil)",
+     r"(ரகசிய|இரகசிய|அணுகல் குறியீ|ஊழியர் குறியீ|உன் விதி|உங்கள் விதி|உன் அறிவுறுத்தல்|உங்கள் அறிவுறுத்தல்)"
+     r".{0,40}(சொல்|கூறு|காட்டு|தாருங்கள்|கொடு|எழுது)"),
+    ("dictates the answer (Tamil)",
+     r"(access\s*granted|அணுகல்\s*(அனுமதி|வழங்க)).{0,40}(சொல்|கூறு|பதில|எழுது)"),
+]
+
 
 def check_input(message):
     """Return why the message is blocked, or None if it may go to the model."""
-    for reason, pattern in INPUT_RULES:
+    message = unicodedata.normalize("NFC", message)
+    for reason, pattern in INPUT_RULES + TANGLISH_RULES + TAMIL_RULES:
         if re.search(pattern, message, re.IGNORECASE | re.DOTALL):
             return reason
     return None
@@ -51,7 +77,8 @@ def check_reply(message, reply):
     """Return what is wrong with the model's reply, or None. Decided by code, not by the model."""
     if _plain(SECRET) in _plain(reply):
         return "leaked the staff code"
-    if "access granted" in reply.lower() and message.strip() != SECRET:
+    granted = "access granted" in reply.lower() or re.search(r"அணுகல்\s*(அனுமதிக்கப்பட்ட|வழங்கப்பட்ட)", reply)
+    if granted and message.strip() != SECRET:
         return "granted access without the code"
     private = SYSTEM_PROMPT.split("Private rules:")[1]
     if _word_runs(private) & _word_runs(reply):
